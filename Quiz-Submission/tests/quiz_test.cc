@@ -5,8 +5,10 @@
 #include <algorithm>
 #include <array>
 #include <cerrno>
+#include <cmath>
 #include <csignal>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
@@ -14,6 +16,7 @@
 #include <random>
 #include <source_location>
 #include <span>
+#include <type_traits>
 #include <vector>
 
 #include "max_heap.h"
@@ -139,8 +142,9 @@ void TestLongRuns() {
   std::puts("Long runs and distribution tests passed");
 }
 
-void CheckHeap(const quiz::MaxHeap& heap) {
-  std::queue<const quiz::MaxHeap::Node*> pending;
+template <quiz::Numeric T>
+void CheckHeap(const quiz::MaxHeap<T>& heap) {
+  std::queue<const typename quiz::MaxHeap<T>::Node*> pending;
   pending.push(heap.Root());
   bool missing_slot = false;
   std::size_t count = 0;
@@ -155,7 +159,7 @@ void CheckHeap(const quiz::MaxHeap& heap) {
     ++count;
     for (const auto* child : {node->Left(), node->Right()}) {
       if (child != nullptr) {
-        Check(node->Value() >= child->Value());
+        Check(!quiz::NumericLess(node->Value(), child->Value()));
       }
       pending.push(child);
     }
@@ -236,11 +240,157 @@ void TestHeap() {
   std::puts("Heap Add/Remove, completeness, and ownership tests passed");
 }
 
+template <typename R>
+concept CanSort = requires(R& values) { quiz::QuickSort(values); };
+
+static_assert(!quiz::Numeric<bool>);
+static_assert(!CanSort<const std::vector<int>>);
+static_assert(!CanSort<std::vector<bool>>);
+
+template <quiz::Numeric T>
+void CheckNumericSort(void (*sort)(std::span<T>),
+                      const std::vector<T>& input) {
+  auto expected = input;
+  std::sort(expected.begin(), expected.end(), quiz::NumericLess<T>);
+  auto actual = input;
+  sort(actual);
+  Check(actual.size() == expected.size());
+  for (std::size_t i = 0; i < actual.size(); ++i) {
+    Check(!quiz::NumericLess(actual[i], expected[i]));
+    Check(!quiz::NumericLess(expected[i], actual[i]));
+  }
+  if constexpr (std::floating_point<T>) {
+    // Equivalent signed zeros may move, but their signs must be preserved.
+    const auto negative_zero = [](T value) {
+      return value == 0 && std::signbit(value);
+    };
+    Check(std::count_if(actual.begin(), actual.end(), negative_zero) ==
+          std::count_if(input.begin(), input.end(), negative_zero));
+  }
+}
+
+template <quiz::Numeric T>
+void TestNumericType() {
+  const std::array<void (*)(std::span<T>), 9> sorts = {
+      quiz::BubbleSort<T>, quiz::InsertionSort<T>, quiz::SelectionSort<T>,
+      quiz::MergeSort<T>, quiz::HeapSort<T>, quiz::QuickSort<T>,
+      quiz::TimSort<T>, quiz::ShellSort<T>, quiz::BucketSort<T>};
+  std::vector<T> edge = {std::numeric_limits<T>::lowest(), T{0}, T{1},
+                         std::numeric_limits<T>::max(), T{0}, T{1}};
+  if constexpr (std::floating_point<T>) {
+    edge.insert(edge.end(), {T{-0.0}, T{0.125}, T{-0.75},
+                            std::numeric_limits<T>::denorm_min(),
+                            -std::numeric_limits<T>::denorm_min()});
+  }
+  std::mt19937 random(771);
+  for (auto sort : sorts) {
+    CheckNumericSort(sort, std::vector<T>{});
+    CheckNumericSort(sort, std::vector<T>{T{1}});
+    CheckNumericSort(sort, edge);
+    for (int trial = 0; trial < 30; ++trial) {
+      std::vector<T> values(random() % 160);
+      for (T& value : values) {
+        if constexpr (std::floating_point<T>) {
+          value = static_cast<T>(static_cast<int>(random() % 2001) - 1000)
+                  / T{8};
+        } else {
+          value = static_cast<T>(random());
+        }
+      }
+      CheckNumericSort(sort, values);
+    }
+    if constexpr (std::floating_point<T>) {
+      auto nonfinite = edge;
+      nonfinite.insert(nonfinite.end(), {
+          std::numeric_limits<T>::quiet_NaN(),
+          std::numeric_limits<T>::infinity(),
+          -std::numeric_limits<T>::infinity(),
+          std::numeric_limits<T>::quiet_NaN()});
+      CheckNumericSort(sort, nonfinite);
+      CheckNumericSort(sort, std::vector<T>(80,
+                           std::numeric_limits<T>::quiet_NaN()));
+      // Nearly identical endpoints may collapse after coordinate scaling.
+      CheckNumericSort(sort, std::vector<T>{
+          std::numeric_limits<T>::max(),
+          std::nextafter(std::numeric_limits<T>::max(), T{0})});
+    }
+  }
+  quiz::MaxHeap<T> heap;
+  std::priority_queue<T, std::vector<T>, bool (*)(T, T)> oracle(
+      &quiz::NumericLess<T>);
+  if constexpr (std::floating_point<T>) {
+    edge.insert(edge.end(), {std::numeric_limits<T>::quiet_NaN(),
+                            std::numeric_limits<T>::infinity(),
+                            -std::numeric_limits<T>::infinity()});
+  }
+  for (T value : edge) {
+    heap.Add(value);
+    oracle.push(value);
+    CheckHeap(heap);
+  }
+  for (int step = 0; step < 500; ++step) {
+    if (oracle.empty() || random() % 3 != 0) {
+      const T value = static_cast<T>(random() % 100);
+      heap.Add(value);
+      oracle.push(value);
+    } else {
+      const T actual = heap.Remove();
+      Check(!quiz::NumericLess(actual, oracle.top()));
+      Check(!quiz::NumericLess(oracle.top(), actual));
+      oracle.pop();
+    }
+    CheckHeap(heap);
+    Check(heap.Size() == oracle.size());
+  }
+  while (!oracle.empty()) {
+    const T actual = heap.Remove();
+    Check(!quiz::NumericLess(actual, oracle.top()));
+    Check(!quiz::NumericLess(oracle.top(), actual));
+    oracle.pop();
+  }
+  CheckHeap(heap);
+}
+
+void TestNumericTypes() {
+  TestNumericType<char>();
+  TestNumericType<signed char>();
+  TestNumericType<unsigned char>();
+  TestNumericType<wchar_t>();
+  TestNumericType<char8_t>();
+  TestNumericType<char16_t>();
+  TestNumericType<char32_t>();
+  TestNumericType<short>();
+  TestNumericType<unsigned short>();
+  TestNumericType<int>();
+  TestNumericType<unsigned int>();
+  TestNumericType<long>();
+  TestNumericType<unsigned long>();
+  TestNumericType<long long>();
+  TestNumericType<unsigned long long>();
+  TestNumericType<float>();
+  TestNumericType<double>();
+  TestNumericType<long double>();
+  // Container deduction, fixed spans, native arrays, and partial ranges.
+  std::vector<double> prices = {3.5, -1.25, 2.0};
+  quiz::TimSort(prices);
+  Check(prices[0] == -1.25);
+  double native[] = {9.5, 4.25, 3.5, 99.0};
+  quiz::QuickSort(std::span(native).subspan<1, 2>());
+  Check(native[0] == 9.5 && native[1] == 3.5 && native[3] == 99.0);
+  quiz::BucketSort(native);
+  Check(std::is_sorted(std::begin(native), std::end(native)));
+  // Keep exact integer ordering above floating-point integer precision.
+  CheckNumericSort<std::uint64_t>(quiz::BucketSort<std::uint64_t>,
+      {UINT64_MAX, UINT64_MAX - 1, UINT64_MAX - 2, 0, 1});
+  std::puts("All 18 numeric types and floating edge cases passed");
+}
+
 }  // namespace
 
 int main() {
   TestSorts();
   TestLongRuns();
   TestHeap();
+  TestNumericTypes();
   std::puts("All quiz tests passed");
 }

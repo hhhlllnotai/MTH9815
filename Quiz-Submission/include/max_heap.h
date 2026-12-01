@@ -9,21 +9,24 @@
 #include <memory>
 #include <utility>
 
+#include "numeric.h"
+
 namespace quiz {
 
 // A complete binary tree with explicit left/right children and parent links.
 // Child unique_ptrs own subtrees; parent pointers are non-owning.
+template <Numeric T = int>
 class MaxHeap {
  public:
   class Node {
    public:
-    explicit Node(int value, Node* parent) : value_(value), parent_(parent) {}
-    int Value() const { return value_; }
+    explicit Node(T value, Node* parent) : value_(value), parent_(parent) {}
+    T Value() const { return value_; }
     const Node* Left() const { return left_.get(); }
     const Node* Right() const { return right_.get(); }
 
    private:
-    int value_;
+    T value_;
     Node* parent_;
     std::unique_ptr<Node> left_;
     std::unique_ptr<Node> right_;
@@ -37,7 +40,7 @@ class MaxHeap {
   MaxHeap& operator=(MaxHeap&&) = delete;
   ~MaxHeap() = default;
 
-  void Add(int value) {
+  void Add(T value) {
     if (size_ == std::numeric_limits<std::size_t>::max()) {
       Fail("heap size overflow");
     }
@@ -57,7 +60,7 @@ class MaxHeap {
     }
     ++size_;
     while (current->parent_ != nullptr &&
-           current->value_ > current->parent_->value_) {
+           NumericLess(current->parent_->value_, current->value_)) {
       std::swap(current->value_, current->parent_->value_);
       current = current->parent_;
     }
@@ -65,11 +68,11 @@ class MaxHeap {
 
   // Remove and return the maximum (the root).
   // Empty removal is a contract error.
-  int Remove() {
+  T Remove() {
     if (size_ == 0) {
       Fail("cannot remove from an empty heap");
     }
-    const int maximum = root_->value_;
+    const T maximum = root_->value_;
     if (size_ == 1) {
       root_.reset();
       size_ = 0;
@@ -88,10 +91,10 @@ class MaxHeap {
     while (current->left_ != nullptr) {
       Node* larger = current->left_.get();
       if (current->right_ != nullptr &&
-          current->right_->value_ > larger->value_) {
+          NumericLess(larger->value_, current->right_->value_)) {
         larger = current->right_.get();
       }
-      if (current->value_ >= larger->value_) {
+      if (!NumericLess(current->value_, larger->value_)) {
         break;
       }
       std::swap(current->value_, larger->value_);
@@ -100,7 +103,7 @@ class MaxHeap {
     return maximum;
   }
 
-  int Top() const {
+  T Top() const {
     if (size_ == 0) {
       Fail("cannot read an empty heap");
     }

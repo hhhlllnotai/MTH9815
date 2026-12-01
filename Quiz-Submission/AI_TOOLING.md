@@ -7,3 +7,7 @@ The supplied Data Structures I and II lecture decks and the earlier course homew
 Important generation decisions include three-way quicksort partitioning, recursion on the smaller partition to bound stack usage, a natural-run TimSort with invariant-controlled merging, a documented omission of TimSort galloping, integer-safe bucket indexing for negative/extreme values, and a linked complete max-heap addressed by one-based binary indices. Invalid empty-heap operations are verified in separate child processes.
 
 The delivered six Markdown files per exercise document requirements and how to generate, build, test, and run the code. Actual command outcomes are recorded in `VALIDATION.md`; no student identity, group membership, instructor approval, or human review is asserted.
+
+## Generic numeric extension
+
+At the user's request, Codex templated all nine sorts and the linked heap, introduced a C++20 Numeric constraint and explicit NaN ordering, preserved container/span deduction, redesigned bucket indexing for wide integers and floating extrema, and added 18-type regression coverage. Examples, documentation, validation, and the ZIP were updated. The earlier DataStructures-Submission is outside this change.

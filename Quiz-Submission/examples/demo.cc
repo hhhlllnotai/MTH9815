@@ -23,4 +23,16 @@ int main() {
     std::printf(" %d", priorities.Remove());
   }
   std::printf("\n");
+
+  std::vector<double> fractional_prices = {99.75, 101.5, 99.125};
+  quiz::TimSort(fractional_prices);
+  std::printf("Sorted fractional prices:");
+  for (double price : fractional_prices) {
+    std::printf(" %.3f", price);
+  }
+  quiz::MaxHeap<double> fractional_heap;
+  for (double price : fractional_prices) {
+    fractional_heap.Add(price);
+  }
+  std::printf("\nFloating heap maximum: %.3f\n", fractional_heap.Remove());
 }

@@ -14,9 +14,11 @@ Use Shell's original halving gaps: floor(n/2), floor(n/4), ..., 1. Each pass per
 
 ## Bucket sort
 
-Find min/max in a linear scan. If all values are equal, return. Allocate n bucket vectors, calculate a positive integer width as ceil((max-min+1)/n), append each value to the bucket at (value-min)/width, insertion-sort each bucket, and concatenate buckets in increasing index order. int64_t/uint64_t calculations avoid signed overflow for the full 32-bit int domain and avoid multiplying the range by the bucket count. Native int wider than 32 bits is explicitly rejected at compile time. n is at least two before division.
+Find min/max in a linear scan. For integral T, calculate unsigned modular offsets from the minimum, then use width=floor(max_offset/n)+1, equal to ceil((max_offset+1)/n), without overflowing max_offset+1. Divide each offset by that width to choose a bucket. This handles the full range of signed and unsigned standard integer types, including 64-bit extrema; no integer is rounded through a floating coordinate.
 
-With k=n buckets of occupancies m_i, a general bound is O(n + k + sum(m_i squared)). Expected time is O(n) when the distribution spreads values approximately evenly across Theta(n) effective buckets. This distribution assumption is essential; highly skewed buckets can require O(n squared) time. Best time is O(n), worst time O(n squared), and auxiliary storage is O(n+k)=O(n), including bucket objects and entries. The method is stable because appends preserve input order and each bucket uses stable insertion sort.
+For finite floating T, divide each endpoint/value by max(abs(min),abs(max)) before subtracting and normalizing to [0,1]. This avoids overflowing max-min when extrema have opposite signs. Clamp bucket endpoints for rounding, then insertion-sort original T values in each bucket. If the normalized range collapses due to precision, or if the input contains infinity or NaN, use stable MergeSort with NumericLess instead. That fallback costs O(n log n) time/O(n) space. NaNs sort last; signed zeros compare equivalent.
+
+With k=n buckets of occupancies m_i, a general bound is O(n + k + sum(m_i squared)). For finite non-fallback input, expected time is O(n) when the distribution spreads values approximately evenly across Theta(n) effective buckets. This distribution assumption is essential; highly skewed buckets can require O(n squared) time. Best time is O(n), worst time O(n squared), and auxiliary storage is O(n+k)=O(n), including bucket objects and entries. The method is stable because appends preserve input order and each bucket uses stable insertion sort.
 
 | Bonus algorithm | Best time | Average or expected time | Worst time | Extra space | Stable |
 | --- | --- | --- | --- | --- | --- |
