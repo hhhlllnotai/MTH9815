@@ -1,0 +1,12 @@
+# Ignore everything at the repository root by default.
+/*
+
+# Keep this policy and submission deliverables only.
+!/.gitignore
+!/*-Submission/
+!/*-Submission.zip
+
+# Exclude generated files even inside submission directories.
+**/build/
+**/*.dSYM/
+**/.DS_Store
