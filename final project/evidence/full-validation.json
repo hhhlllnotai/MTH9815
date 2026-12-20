@@ -1,0 +1,16 @@
+{
+  "updates": 7000000,
+  "file_trades": 70,
+  "inquiries": 70,
+  "inquiry_transitions": 210,
+  "executions": 1166669,
+  "execution_trades": 1166669,
+  "streams": 7000000,
+  "stream_fills": 1166669,
+  "inventory_reduced_notional": 1166669000000,
+  "hedge_cost_saving_usd": 683595117.188,
+  "stream_execution_improvement_usd": 0,
+  "gui_updates": 100,
+  "elapsed_seconds": 88.156,
+  "socket_reconciliation": "PASS"
+}

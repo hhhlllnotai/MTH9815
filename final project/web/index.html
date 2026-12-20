@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Treasury desk</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c151f;color:#edf4fa;font:15px system-ui,sans-serif}
+main{max-width:1180px;margin:auto;padding:32px 4%}header,section{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+h1{font-size:30px;letter-spacing:-1px;margin:4px 0}h2{font-size:19px;margin:0}
+small,th{color:#a7bbce;font-size:12px;font-weight:500}small{letter-spacing:1.2px;text-transform:uppercase}
+button{background:#67e5cc;color:#092627;font:600 14px system-ui;border:none;border-radius:6px;padding:12px 20px;cursor:pointer}
+button:disabled{background:#243748;color:#b7cbdc;cursor:default}
+section{margin:28px 0 12px}aside{display:flex;gap:28px;margin-top:24px;flex-wrap:wrap}
+strong{display:block;font:22px monospace;margin-top:6px}div{overflow:auto;border:1px solid #283a4c;border-radius:9px}
+table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right}
+th,td{padding:12px 15px}th{background:#1b2a39}td{font:14px monospace;border-top:1px solid #243443}
+tr{background:#121f2c}tr:hover{background:#1b3042}td:first-child,th:first-child{text-align:left}
+.mid{color:#79e9d7;font-weight:bold;background:#163238}
+.up{animation:up .3s}.down{animation:down .3s}@keyframes up{from{background:#127050}}@keyframes down{from{background:#913448}}
+.buy,#status{color:#70e5c1}.sell{color:#ff97a0}p,section span{color:#a7bbce;font-size:13px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<main>
+<header><article><small>MTH 9815 &nbsp; / &nbsp; Synthetic replay</small><h1>US Treasury desk</h1></article>
+<section style="margin:0"><span id="status" role="status">Connecting</span><button disabled>Start replay</button></section></header>
+<aside><article><small>Last update · UTC</small><strong id="time">—</strong></article>
+<article><small>Display updates</small><strong id="frames">0</strong></article>
+<article><small>Hedge executions</small><strong id="total">0</strong></article>
+<article><small>Net PV01 · USD/bp</small><strong id="net">—</strong></article></aside>
+<section><h2>Reference prices</h2><span>Dealer positions in USD face value</span></section>
+<div><table><thead><tr><th>Tenor<th>CUSIP<th>Bid<th>Mid<th>Offer<th>Spread<th>Position<th>PV01 ($/bp)</tr></thead><tbody id="prices"></tbody></table></div>
+<p>Quotes use 32nds and eighths of a 32nd. A plus sign means four ticks. Bid and offer come from the pricing feed before inventory adjustments.</p>
+<section><h2>Recent hedge executions</h2><span>Newest first · Dealer side</span></section>
+<div><table><thead><tr><th>Time (UTC)<th>Order<th>CUSIP<th>Side<th>Price<th>Face value</tr></thead><tbody id="orders"></tbody></table></div>
+<p id="hint">Select Start replay to run the local dealer simulation for about 42 seconds.</p>
+</main>
+<script>
+const el=id=>document.getElementById(id), button=document.querySelector('button');
+let last='', previous={};
+function row(id,values){
+ const tr=el(id).insertRow();
+ for(const value of values)tr.insertCell().textContent=value;
+ return tr.cells;
+}
+function reset(){
+ last='';previous={};
+ for(const id of ['prices','orders']){
+ el(id).replaceChildren();row(id,['Waiting for replay'])[0].colSpan=8;
+ }
+ for(const id of ['time','frames','total','net'])el(id).textContent='—';
+}
+reset();
+const number=(v,d=0)=>Number(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+function render(data){
+ if(!data||data===last)return;
+ last=data;
+ const lines=data.trim().split('\n').map(x=>x.split(','));
+ const [frame,utc,count]=lines.shift();
+ el('time').textContent=utc.slice(11,23);el('frames').textContent=frame;el('total').textContent=number(count);
+ el('prices').replaceChildren();el('orders').replaceChildren();
+ let risk=0;
+ for(const [term,id,bid,mid,ask,width,pos,pv] of lines.splice(0,7)){
+ const cells=row('prices',[term,id,bid,mid,ask,'1/'+256/width,number(pos),number(pv,2)]);
+ const [whole,f]=mid.split('-'), ticks=whole*256+f.slice(0,2)*8+Number(f[2]==='+'?4:f[2]);
+ const delta=ticks-previous[id];previous[id]=ticks;
+ cells[3].className='mid '+(delta>0?'up':delta<0?'down':'');
+ risk+=Number(pv);
+ }
+ el('net').textContent=number(risk,2);
+ for(const [t,id,order,side,px,q] of lines)
+ row('orders',[t.slice(11,23),order,id,side,px,number(q)])[3].className=side.toLowerCase();
+}
+button.onclick=async()=>{
+ button.disabled=true;reset();
+ try{if(!(await fetch('/start',{method:'POST'})).ok)throw Error()}
+ catch{el('status').textContent='Start failed'}
+};
+async function poll(){
+ try{
+ const {status,data}=await (await fetch('/state')).json();
+ el('status').textContent=status;
+ button.disabled=status==='Running';
+ button.textContent=button.disabled?'Replaying…':status==='Ready'?'Start replay':'Replay again';
+ if(status!=='Ready')el('hint').textContent=status==='Failed'?'Check the logs in output/dashboard.':status==='Complete'?'Replay complete. Socket records matched history. Showing the last sampled prices.':'Sampling every 300 ms. Only the first 100 updates are logged to gui.txt.';
+ render(data);
+ }catch{el('status').textContent='Disconnected';button.disabled=true}
+ setTimeout(poll,150);
+}
+poll();
+</script></html>

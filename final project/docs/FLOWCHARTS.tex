@@ -1,0 +1,241 @@
+\documentclass[10pt]{article}
+\usepackage[paperwidth=14in,paperheight=10in,margin=0.5in]{geometry}
+\usepackage{fontspec,tikz}
+\setmainfont{Helvetica}
+\usetikzlibrary{arrows.meta,calc,backgrounds}
+\pagestyle{empty}
+\definecolor{ink}{HTML}{183A52}
+\definecolor{service}{HTML}{EAF2F8}
+\definecolor{transport}{HTML}{EDF4EC}
+\definecolor{control}{HTML}{F7F1E5}
+\tikzset{component/.style={rectangle,draw=ink!55,fill=white,align=center,text width=4.7cm,minimum height=1.05cm,inner sep=5pt,font=\fontsize{10}{12}\selectfont},
+flow/.style={-{Stealth[length=2.2mm]},draw=ink,line width=.8pt},
+lookup/.style={flow,dashed},
+edge/.style={font=\fontsize{8}{10}\selectfont,fill=white,inner sep=2pt,align=center}}
+\begin{document}
+{\LARGE\bfseries Source files and functional modules}\hfill {\small Diagram 1 of 4}\par\medskip
+Each large rectangle is one source file. Smaller rectangles are components defined in that file. Arrows on this page show use or dependency.\par\medskip\noindent\begin{tikzpicture}[x=1cm,y=1cm]
+\path[use as bounding box] (0,0) rectangle (32.8,-19.4);
+\begin{scope}[on background layer]
+\filldraw[fill=control,draw=ink!55,line width=.9pt] (0,-0.1) rectangle (8.8,-6.3999999999999995);
+\end{scope}
+\node[anchor=north west,font=\bfseries\fontsize{11}{13}\selectfont,text=ink] at (0.18,-0.22) {scripts/run.py};
+\node[component,text width=6.7cm,] (launcher) at (4.4,-2) {Process launcher\\Generate inputs; start four C++ processes};
+\node[component,text width=6.7cm,] (validate) at (4.4,-4.5) {Result validator\\Expected counts; compare socket and history records\\Write validation.json only after checks pass};
+\begin{scope}[on background layer]
+\filldraw[fill=control,draw=ink!55,line width=.9pt] (10,-0.1) rectangle (22,-6.3999999999999995);
+\end{scope}
+\node[anchor=north west,font=\bfseries\fontsize{11}{13}\selectfont,text=ink] at (10.18,-0.22) {src/main.cpp};
+\node[component,text width=4.5cm,] (generate) at (13,-1.9) {Generate()\\Four sample input files};
+\node[component,text width=4.5cm,] (feed) at (19,-1.9) {Feed()\\Read files; publish TCP / UDP};
+\node[component,text width=4.5cm,] (run) at (13,-4.5) {Run()\\Construct services; register listeners\\Pair prices with order books};
+\node[component,text width=4.5cm,] (sink) at (19,-4.5) {Sink() and parsers\\Receive / print / save outputs\\ParsePrice / Book / Trade / Inquiry};
+\draw[flow] (launcher.east) -- node[edge]{CLI} (generate.west);
+\begin{scope}[on background layer]
+\filldraw[fill=transport,draw=ink!55,line width=.9pt] (23.2,-0.1) rectangle (32.8,-6.3999999999999995);
+\end{scope}
+\node[anchor=north west,font=\bfseries\fontsize{11}{13}\selectfont,text=ink] at (23.38,-0.22) {src/network.hpp};
+\node[component,text width=8cm,] (net1) at (28,-2) {Transport primitives\\Socket / Bind / Connect / SendAll\\TcpReader / UdpSender / UdpReceiver};
+\node[component,text width=8cm,] (net2) at (28,-4.5) {Connectivity adapters\\FileFeedConnector\\TcpTextConnector / UdpTextConnector\\InboundConnector / SocketPublisher};
+\draw[flow] (feed.east) -- node[edge]{uses} (net1.west);
+\draw[flow] (sink.east) -- node[edge]{uses} (net2.west);
+\begin{scope}[on background layer]
+\filldraw[fill=service,draw=ink!55,line width=.9pt] (0,-7.2) rectangle (22,-14.8);
+\end{scope}
+\node[anchor=north west,font=\bfseries\fontsize{11}{13}\selectfont,text=ink] at (0.18,-7.32) {src/services.hpp};
+\node[component,text width=8.5cm,] (s1) at (5.5,-9.1) {Trade and risk\\BondTradeBookingService\\BondPositionService / BondRiskService};
+\node[component,text width=8.5cm,] (s2) at (16.5,-9.1) {Hedge execution\\BondMarketDataService\\BondAlgoExecutionService / BondExecutionService\\AlgoExecution};
+\node[component,text width=8.5cm,] (s3) at (5.5,-11.6) {Pricing and streaming\\BondPricingService / BondAlgoStreamingService\\BondStreamingService / AlgoStream\\GUIService};
+\node[component,text width=8.5cm,] (s4) at (16.5,-11.6) {Inquiries and persistence\\BondInquiryService / InquiryQuoteConnector\\BondHistoricalDataService\\HistoricalFileConnector / Serialize / Sectors};
+\node[anchor=north west,align=left,text width=21cm,font=\fontsize{10}{12}\selectfont] at (0.3,-13.2) {Functional modules share this one implementation file; they are not separate executables.\\The next two diagrams expand the service and listener flows.};
+\draw[flow] (run.south) -- node[edge]{constructs and wires} (s2.north);
+\begin{scope}[on background layer]
+\filldraw[fill=control,draw=ink!55,line width=.9pt] (23.2,-7.2) rectangle (32.8,-14.8);
+\end{scope}
+\node[anchor=north west,font=\bfseries\fontsize{11}{13}\selectfont,text=ink] at (23.38,-7.32) {src/common.hpp};
+\node[component,text width=8cm,] (shared) at (28,-9.5) {SOA implementation support\\Store template: cache + event dispatch\\Listener template: callback adapter};
+\node[component,text width=8cm,] (utils) at (28,-12.5) {Utilities and reference data\\Securities / Lookup / DirtyPrice / UnitPv01\\Ticks / Fraction / Timestamp / Split / Integer\\MidTicks / SpreadTicks / ProductKey / Require};
+\draw[flow] (s4.east) -- node[edge]{uses} (utils.west);
+\draw[flow] (s2.east) -- node[edge]{uses} (shared.west);
+\begin{scope}[on background layer]
+\filldraw[fill=transport,draw=ink!55,line width=.9pt] (0,-15.5) rectangle (32.8,-18.9);
+\end{scope}
+\node[anchor=north west,font=\bfseries\fontsize{11}{13}\selectfont,text=ink] at (0.18,-15.62) {tradingsystem/ starter files and date.hpp};
+\node[anchor=north west,align=left,text width=32cm,font=\fontsize{10}{12}\selectfont] at (0.3,-16.4) {\textbf{soa.hpp}: Service, ServiceListener, Connector. \textbf{products.hpp}: Product, Bond, IRSwap. \textbf{date.hpp}: C++20 date wrapper.\\\textbf{Service and data model headers}: pricingservice.hpp, marketdataservice.hpp, tradebookingservice.hpp, positionservice.hpp, riskservice.hpp,\\executionservice.hpp, streamingservice.hpp, inquiryservice.hpp, historicaldataservice.hpp. The implementation inherits their contracts.};
+\end{tikzpicture}
+\newpage
+{\LARGE\bfseries Hedge execution and inventory accounting}\hfill {\small Diagram 2 of 4}\par\medskip
+Solid arrows carry events. Dashed arrows are lookups. File boundaries describe source ownership; all services here run inside Process 2.\par\medskip\noindent\begin{tikzpicture}[x=1cm,y=1cm]
+\path[use as bounding box] (0,0) rectangle (32.8,-19.4);
+\begin{scope}[on background layer]
+\filldraw[fill=service,draw=ink!55,line width=.9pt] (0,-0.1) rectangle (25,-12.799999999999999);
+\end{scope}
+\node[anchor=north west,font=\bfseries\fontsize{11}{13}\selectfont,text=ink] at (0.18,-0.22) {src/services.hpp  |  execution and accounting modules};
+\node[anchor=north west,align=left,text width=24cm,font=\fontsize{10}{12}\selectfont] at (0.3,-1.1) {\textbf{HEDGE EXECUTION}  Cross only when the top spread is 1/128. Alternate BUY and SELL per CUSIP.};
+\node[component,text width=4.7cm,] (market) at (4,-3) {\textbf{BondMarketDataService}\\OrderBook / five levels per side};
+\node[component,text width=4.7cm,] (algo) at (12,-3) {\textbf{BondAlgoExecutionService}\\AlgoExecution holds order reference};
+\node[component,text width=4.7cm,] (execution) at (20.5,-3) {\textbf{BondExecutionService}\\ExecuteOrder / crossed price and size};
+\draw[flow] (market) -- node[edge]{book listener} (algo);
+\draw[flow] (algo) -- node[edge]{algo listener\\ExecuteOrder} (execution);
+\node[anchor=north west,align=left,text width=24cm,font=\fontsize{10}{12}\selectfont] at (0.3,-5.3) {\textbf{ACCOUNTING}  BUY increases inventory; SELL decreases it. Every accepted trade updates positions and risk.};
+\node[component,text width=4.7cm,] (booking) at (20.5,-7.3) {\textbf{BondTradeBookingService}\\BookTrade / unique trade ID};
+\node[component,text width=4.7cm,] (position) at (12,-7.3) {\textbf{BondPositionService}\\AddTrade / signed book positions};
+\node[component,text width=4.7cm,] (risk) at (4,-7.3) {\textbf{BondRiskService}\\AddPosition / dollar PV01\\FrontEnd / Belly / LongEnd};
+\draw[flow] (booking) -- node[edge]{trade listener\\AddTrade} (position);
+\draw[flow] (position) -- node[edge]{position listener\\AddPosition} (risk);
+\node[component,text width=4.7cm,] (filetrade) at (20.5,-10.8) {TCP file trade event\\From trades.txt};
+\draw[flow] (filetrade) -- node[edge]{OnMessage} (booking);
+\node[component,text width=4.7cm,] (streamfill) at (12,-10.8) {Streaming strategy fill\\See Diagram 3};
+\draw[flow] (streamfill.east) -- (16,-10.8) -- (16,-9) -- (booking.south west);
+\node[component,text width=4.7cm,] (history) at (4,-10.8) {Position / risk histories\\See Diagram 4};
+\draw[flow] (risk) -- node[edge]{historical listeners} (history);
+\begin{scope}[on background layer]
+\filldraw[fill=control,draw=ink!55,line width=.9pt] (26,-0.1) rectangle (32.8,-8.9);
+\end{scope}
+\node[anchor=north west,font=\bfseries\fontsize{11}{13}\selectfont,text=ink] at (26.18,-0.22) {src/main.cpp};
+\node[component,text width=5.1cm,] (listener) at (29.4,-4.9) {\textbf{Execution-to-trade listener}\\BUY for BID execution\\SELL for OFFER execution\\Cycle TRSY1 / TRSY2 / TRSY3};
+\draw[flow] (execution.east) -- (25.5,-3) |- (listener.west);
+\draw[flow] (listener.south) |- (booking.east);
+\node[anchor=north west,align=left,text width=6cm,font=\fontsize{10}{12}\selectfont] at (26.3,-8.0) {Callback is registered in Run().};
+\begin{scope}[on background layer]
+\filldraw[fill=transport,draw=ink!55,line width=.9pt] (26,-9.5) rectangle (32.8,-12.8);
+\end{scope}
+\node[anchor=north west,font=\bfseries\fontsize{11}{13}\selectfont,text=ink] at (26.18,-9.62) {src/network.hpp};
+\node[component,text width=5.1cm,] (tcp) at (29.4,-11.5) {SocketPublisher\\Execution over TCP};
+\draw[flow] (execution.north) -- (20.5,-1.8) -- (25.5,-1.8) -- (25.5,-9) -- (29.4,-9) -- (tcp.north);
+\begin{scope}[on background layer]
+\filldraw[fill=control,draw=ink!55,line width=.9pt] (0,-13.8) rectangle (16,-18.0);
+\end{scope}
+\node[anchor=north west,font=\bfseries\fontsize{11}{13}\selectfont,text=ink] at (0.18,-13.92) {src/common.hpp};
+\node[component,text width=13cm,] (valuation) at (8,-16) {Securities / DirtyPrice / UnitPv01\\Real coupon cash flows and auction yields\\Fixed settlement: 2025-12-01};
+\draw[lookup] (valuation.west) -- (-.2,-16) -- (-.2,-7.3) -- (risk.west);
+\begin{scope}[on background layer]
+\filldraw[fill=transport,draw=ink!55,line width=.9pt] (17,-13.8) rectangle (32.8,-18.0);
+\end{scope}
+\node[anchor=north west,font=\bfseries\fontsize{11}{13}\selectfont,text=ink] at (17.18,-13.92) {External receiver process};
+\node[component,text width=12.8cm,] (tcpsink) at (24.9,-16) {TCP receiver / Sink()\\Print received executions\\Save execution\_socket.txt};
+\draw[flow] (tcp.south) -- (29.4,-13.2) -| (tcpsink.north);
+\node[anchor=north west,align=left,text width=32cm,font=\fontsize{10}{12}\selectfont] at (0.2,-18.7) {Execution events also go to execution history. Every book position and aggregate position is persisted; risk includes all three sector buckets.};
+\end{tikzpicture}
+\newpage
+{\LARGE\bfseries Pricing streaming inquiries and GUI}\hfill {\small Diagram 3 of 4}\par\medskip
+Large rectangles group components by source file. Solid arrows carry events; dashed arrows indicate lookups or the dashboard connection.\par\medskip\noindent\begin{tikzpicture}[x=1cm,y=1cm]
+\path[use as bounding box] (0,0) rectangle (32.8,-19.4);
+\begin{scope}[on background layer]
+\filldraw[fill=service,draw=ink!55,line width=.9pt] (0,-0.1) rectangle (24.3,-4.8999999999999995);
+\end{scope}
+\node[anchor=north west,font=\bfseries\fontsize{11}{13}\selectfont,text=ink] at (0.18,-0.22) {src/services.hpp  |  streaming quotes};
+\begin{scope}[on background layer]
+\filldraw[fill=transport,draw=ink!55,line width=.9pt] (25,-0.1) rectangle (32.8,-4.8999999999999995);
+\end{scope}
+\node[anchor=north west,font=\bfseries\fontsize{11}{13}\selectfont,text=ink] at (25.18,-0.22) {src/network.hpp};
+\begin{scope}[on background layer]
+\filldraw[fill=service,draw=ink!55,line width=.9pt] (0,-5.2) rectangle (22,-7.800000000000001);
+\end{scope}
+\node[anchor=north west,font=\bfseries\fontsize{11}{13}\selectfont,text=ink] at (0.18,-5.32) {src/services.hpp  |  lookup sources};
+\begin{scope}[on background layer]
+\filldraw[fill=control,draw=ink!55,line width=.9pt] (23,-5.2) rectangle (32.8,-7.800000000000001);
+\end{scope}
+\node[anchor=north west,font=\bfseries\fontsize{11}{13}\selectfont,text=ink] at (23.18,-5.32) {src/main.cpp  |  fill callback};
+\begin{scope}[on background layer]
+\filldraw[fill=service,draw=ink!55,line width=.9pt] (0,-8.2) rectangle (8.8,-12.299999999999999);
+\end{scope}
+\node[anchor=north west,font=\bfseries\fontsize{11}{13}\selectfont,text=ink] at (0.18,-8.319999999999999) {src/services.hpp};
+\begin{scope}[on background layer]
+\filldraw[fill=control,draw=ink!55,line width=.9pt] (9.6,-8.2) rectangle (17.6,-12.299999999999999);
+\end{scope}
+\node[anchor=north west,font=\bfseries\fontsize{11}{13}\selectfont,text=ink] at (9.78,-8.319999999999999) {src/main.cpp};
+\begin{scope}[on background layer]
+\filldraw[fill=service,draw=ink!55,line width=.9pt] (18.5,-8.2) rectangle (32.8,-12.299999999999999);
+\end{scope}
+\node[anchor=north west,font=\bfseries\fontsize{11}{13}\selectfont,text=ink] at (18.68,-8.319999999999999) {src/services.hpp};
+\begin{scope}[on background layer]
+\filldraw[fill=service,draw=ink!55,line width=.9pt] (0,-12.9) rectangle (18,-16.4);
+\end{scope}
+\node[anchor=north west,font=\bfseries\fontsize{11}{13}\selectfont,text=ink] at (0.18,-13.02) {src/services.hpp  |  GUI file output};
+\node[anchor=north west,align=left,text width=23cm,font=\fontsize{10}{12}\selectfont] at (0.3,-1.1) {\textbf{PRICE STREAMING}  Quote generation and publication};
+\node[component,text width=4.7cm,] (pricing) at (3.8,-3) {\textbf{BondPricingService}\\Latest mid and spread};
+\node[component,text width=4.7cm,] (algos) at (12,-3) {\textbf{BondAlgoStreamingService}\\AlgoStream references PriceStream\\Skew center; check reducing fill};
+\node[component,text width=4.7cm,] (streaming) at (21,-3) {\textbf{BondStreamingService}\\PublishPrice\\Hidden size = 2 x visible size};
+\node[component,text width=4.4cm,] (out) at (29,-3) {SocketPublisher\\UDP stream output};
+\draw[flow] (pricing) -- node[edge]{price listener} (algos);
+\draw[flow] (algos) -- node[edge]{algo listener} (streaming);
+\draw[flow] (streaming) -- node[edge]{Publish} (out);
+\node[component,text width=4.7cm,] (pos) at (7,-6.8) {BondPositionService\\Current inventory};
+\node[component,text width=4.7cm,] (market) at (16,-6.8) {BondMarketDataService\\Current best bid / offer};
+\node[component,text width=7.1cm,] (fill) at (27.9,-6.8) {Receive reducing trade\\BookTrade callback\\Forward to booking (Diagram 2)};
+\draw[lookup] (pos.north) -- node[edge]{inventory} (algos.south west);
+\draw[lookup] (market.north) -- node[edge]{book} (algos.south east);
+\draw[flow] (algos.south) -- (12,-4.6) -- (27.9,-4.6) -- (fill.north);
+\node[component,text width=4.7cm,] (inquiry) at (4,-10.1) {\textbf{BondInquiryService}\\RECEIVED / QUOTED / DONE};
+\node[component,text width=6cm,] (request) at (13.5,-10.1) {Quote-request listener\\Read latest price / SendQuote};
+\node[component,text width=6cm,] (quote) at (25,-10.1) {\textbf{InquiryQuoteConnector}\\Publish quote\\OnMessage(QUOTED), then DONE};
+\draw[flow] (inquiry) -- node[edge]{RECEIVED event} (request);
+\draw[flow] (request) -- node[edge]{SendQuote / Publish} (quote);
+\draw[flow] (quote.south) -- (25,-11.7) -- node[edge]{OnMessage: QUOTED, then DONE} (4,-11.7) -- (inquiry.south);
+\draw[lookup] (pricing.west) -- (.4,-3) -- (.4,-7.95) -- (13.5,-7.95) -- (request.north);
+\node[component,text width=4.7cm,] (guiprice) at (4,-14.5) {BondPricingService\\Price event};
+\node[component,text width=6cm,] (gui) at (13.5,-14.5) {\textbf{GUIService}\\300 ms global throttle\\Log first 100 to gui.txt};
+\node[component,text width=6cm,fill=transport] (guifile) at (25,-14.5) {dashboard.csv via dashboard.py\\Seven bonds and recent executions};
+\draw[flow] (guiprice) -- node[edge]{pricing listener} (gui);
+\draw[flow] (gui) -- node[edge]{write and flush} (guifile);
+\begin{scope}[on background layer]
+\filldraw[fill=control,draw=ink!55,line width=.9pt] (0,-17.2) rectangle (20,-19.2);
+\end{scope}
+\node[anchor=north west,font=\bfseries\fontsize{11}{13}\selectfont,text=ink] at (0.18,-17.32) {Strategy validation};
+\node[anchor=north west,align=left,text width=19cm,font=\fontsize{10}{12}\selectfont] at (0.3,-17.9) {RMS inventory fell 10 percent. Added crossing costs limit the economic benefit.};
+\node[component,text width=8cm,dashed] (planned) at (27,-18.2) {Graphical price application\\web/index.html};
+\draw[lookup] (guifile.south) -- node[edge]{HTTP polling} (planned.north);
+\end{tikzpicture}
+\newpage
+{\LARGE\bfseries Processes transport and historical persistence}\hfill {\small Diagram 4 of 4}\par\medskip
+Each large square groups components defined in the named file. Process roles are stated inside each component. UDP ACKs and retries are transport control.\par\medskip\noindent\begin{tikzpicture}[x=1cm,y=1cm]
+\path[use as bounding box] (0,0) rectangle (32.8,-19.4);
+\begin{scope}[on background layer]
+\filldraw[fill=transport,draw=ink!55,line width=.9pt] (0,-0.1) rectangle (8.5,-9.5);
+\end{scope}
+\node[anchor=north west,font=\bfseries\fontsize{11}{13}\selectfont,text=ink] at (0.18,-0.22) {src/network.hpp  |  feed process};
+\node[component,text width=6.6cm,] (read) at (4.25,-2) {FileFeedConnector\\Read prices.txt / marketdata.txt\\trades.txt / inquiries.txt};
+\node[component,text width=6.6cm,] (tcpfeed) at (4.25,-4.7) {TcpTextConnector\\Trades + inquiries\\Separate TCP connections};
+\node[component,text width=6.6cm,] (udpfeed) at (4.25,-7.5) {UdpTextConnector / UdpSender\\Prices + books on separate ports\\Up to 32 records per batch};
+\draw[flow] (read) -- node[edge]{read trade / inquiry files} (tcpfeed);
+\draw[flow] (read.west) -- (.6,-2) -- (.6,-7.5) -- (udpfeed.west);
+\begin{scope}[on background layer]
+\filldraw[fill=transport,draw=ink!55,line width=.9pt] (10,-0.1) rectangle (21,-9.5);
+\end{scope}
+\node[anchor=north west,font=\bfseries\fontsize{11}{13}\selectfont,text=ink] at (10.18,-0.22) {src/network.hpp  |  system process};
+\node[component,text width=8.6cm,] (tcprecv) at (15.5,-4.7) {TcpReader + InboundConnector\\Parsers from src/main.cpp\\Call Service.OnMessage()};
+\node[component,text width=8.6cm,] (udprecv) at (15.5,-7.5) {UdpReceiver + InboundConnector\\Validate sequence and paired mid\\Deliver market book, then price};
+\draw[flow] (tcpfeed) -- node[edge]{TCP} (tcprecv);
+\draw[flow] (udpfeed) -- node[edge]{UDP} (udprecv);
+\begin{scope}[on background layer]
+\filldraw[fill=service,draw=ink!55,line width=.9pt] (22.5,-0.1) rectangle (32.8,-9.5);
+\end{scope}
+\node[anchor=north west,font=\bfseries\fontsize{11}{13}\selectfont,text=ink] at (22.68,-0.22) {src/services.hpp  |  system process};
+\node[component,text width=8.1cm,] (core) at (27.65,-3) {Trading services\\Pricing / market data / booking\\Positions / risk / algorithms\\Execution / streaming / inquiries / GUI};
+\node[component,text width=8.1cm,] (hist) at (27.65,-6) {Five BondHistoricalDataService instances\\Position / risk / execution / stream / inquiry};
+\node[component,text width=8.1cm,] (pub) at (27.65,-8) {Five HistoricalFileConnector instances\\Serialize and Publish};
+\draw[flow] (tcprecv.east) -- (21.7,-4.7) |- (core.west);
+\draw[flow] (udprecv.east) -- (21.9,-7.5) -- (21.9,-3) -- (core.west);
+\draw[flow] (core) -- node[edge]{historical listeners} (hist);
+\draw[flow] (hist) -- node[edge]{PersistData} (pub);
+\node[component,text width=8.1cm,fill=transport] (files) at (27.65,-11) {positions.txt / risk.txt / executions.txt\\streaming.txt / allinquiries.txt\\UTC milliseconds; fractional prices};
+\draw[flow] (pub) -- node[edge]{write} (files);
+\begin{scope}[on background layer]
+\filldraw[fill=transport,draw=ink!55,line width=.9pt] (0,-10.5) rectangle (20.8,-14.8);
+\end{scope}
+\node[anchor=north west,font=\bfseries\fontsize{11}{13}\selectfont,text=ink] at (0.18,-10.62) {src/network.hpp + src/main.cpp  |  output processes};
+\node[component,text width=8cm,] (execout) at (5.2,-12.9) {TCP execution receiver\\TcpReader / Sink()\\Print + execution\_socket.txt};
+\node[component,text width=8cm,] (streamout) at (15.6,-12.9) {UDP stream receiver\\UdpReceiver / Sink()\\Print + stream\_socket.txt};
+\draw[flow] (core.north) -- (27.65,-1) -- (21.5,-1) -- (21.5,-10) -- (5.2,-10) -- (execout.north);
+\draw[flow] (21.5,-10) -- (15.6,-10) -- (streamout.north);
+\node[anchor=north west,align=left,text width=20cm,font=\fontsize{10}{12}\selectfont] at (0.3,-14.1) {Execution and stream publishers send to separate receiver processes.};
+\begin{scope}[on background layer]
+\filldraw[fill=control,draw=ink!55,line width=.9pt] (0,-15.7) rectangle (32.8,-19.3);
+\end{scope}
+\node[anchor=north west,font=\bfseries\fontsize{11}{13}\selectfont,text=ink] at (0.18,-15.819999999999999) {scripts/run.py  |  orchestration and verification};
+\node[component,text width=16cm,] (check) at (9.5,-17.9) {Launch all four processes / await exit\\Validate expected counts\\Compare receiver records with historical records};
+\node[component,text width=9cm,] (validation) at (26.5,-17.9) {summary.json from Run()\\validation.json only after checks pass\\Full replay passed};
+\draw[flow] (check) -- node[edge]{write result} (validation);
+\end{tikzpicture}
+\end{document}

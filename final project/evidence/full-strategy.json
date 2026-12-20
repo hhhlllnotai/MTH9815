@@ -1,0 +1,10 @@
+{
+  "updates": 7000000,
+  "hedge_cost_usd": 455730078.125,
+  "uniform_cycle_cost_usd": 1139325195.3125,
+  "hedge_savings_usd": 683595117.1875,
+  "stream_crossing_cost_usd": 45573007.8125,
+  "unskewed_rms_face": 7071081.953986957,
+  "skewed_rms_face": 6363973.758588261,
+  "rms_reduction_pct": 9.999999999999998
+}
